@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ray-Bot Solar Assistant — Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  :root {
+    --primary: #2563EB;
+    --primary-light: #DBEAFE;
+    --primary-dark: #1D4ED8;
+    --primary-50: #EFF6FF;
+    --accent: #F59E0B;
+    --accent-light: #FEF3C7;
+    --accent-dark: #D97706;
+    --green: #10B981;
+    --green-light: #D1FAE5;
+    --red: #EF4444;
+    --red-light: #FEE2E2;
+    --gray-50: #F9FAFB;
+    --gray-100: #F3F4F6;
+    --gray-200: #E5E7EB;
+    --gray-300: #D1D5DB;
+    --gray-400: #9CA3AF;
+    --gray-500: #6B7280;
+    --gray-600: #4B5563;
+    --gray-700: #374151;
+    --gray-800: #1F2937;
+    --gray-900: #111827;
+    --blue-bonus: #6366F1;
+    --blue-bonus-light: #E0E7FF;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--gray-100);
+    color: var(--gray-800);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #1E3A5F, var(--primary));
+    color: white;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    z-index: 10;
+  }
+  .header .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header .badge {
+    font-size: 11px;
+    background: rgba(255,255,255,.2);
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-left: 8px;
+    font-weight: 500;
+    letter-spacing: .3px;
+  }
+  .header .spacer { flex: 1; }
+  .header .restart-btn {
+    padding: 7px 16px;
+    border: 1.5px solid rgba(255,255,255,.4);
+    background: rgba(255,255,255,.1);
+    color: white;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    letter-spacing: .3px;
+  }
+  .header .restart-btn:hover {
+    background: rgba(255,255,255,.25);
+    border-color: rgba(255,255,255,.6);
+  }
+  /* ── Main Layout ── */
+  .main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  /* ── Chat Panel with Progress Rail ── */
+  .chat-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    min-width: 0;
+    position: relative;
+  }
+  /* Progress bar rail on left side of chat (Feature 1) */
+  .progress-rail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 80px;
+    background: white;
+    border-right: 1px solid var(--gray-200);
+    padding: 24px 4px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 5;
+  }
+  .progress-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: default;
+    position: relative;
+    transition: all .3s ease;
+    flex: 0 0 auto;
+  }
+  .progress-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--gray-300);
+    border: 2px solid var(--gray-300);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: white;
+    transition: all .3s ease;
+    position: relative;
+  }
+  .progress-dot.unanswered {
+    background: var(--gray-200);
+    border-color: var(--gray-300);
+    color: var(--gray-500);
+  }
+  .progress-dot.current {
+    background: var(--primary);
+    border-color: var(--primary-dark);
+    animation: pulse-ring 1.5s infinite;
+  }
+  .progress-dot.answered {
+    background: var(--green);
+    border-color: var(--green);
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7); }
+    70% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  }
+  .progress-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--gray-600);
+    text-align: center;
+    max-width: 72px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    transition: color .3s ease;
+    margin-top: 4px;
+    margin-bottom: 2px;
+  }
+  .progress-step.answered .progress-label {
+    color: var(--green);
+  }
+  .progress-step.current .progress-label {
+    color: var(--primary);
+    font-weight: 700;
+  }
+  /* Vertical connecting line between steps */
+  .progress-connector {
+    width: 2px;
+    flex: 1;
+    min-height: 20px;
+    background: var(--gray-300);
+    transition: background .3s ease;
+  }
+  .progress-connector.completed {
+    background: var(--green);
+  }
+  .progress-connector.to-current {
+    background: linear-gradient(to bottom, var(--green), var(--primary));
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    padding-left: 104px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .message {
+    max-width: 75%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    animation: fadeIn .3s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+  .message.bot {
+    align-self: flex-start;
+    background: var(--primary-50);
+    border: 1px solid var(--primary-light);
+    border-bottom-left-radius: 4px;
+  }
+  .message.user {
+    align-self: flex-end;
+    background: var(--primary);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .message .bot-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--primary);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  /* ── Quick Reply Buttons ── */
+  .quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 24px 20px 104px;
+    animation: fadeIn .35s ease;
+  }
+  .quick-replies button {
+    padding: 12px 22px;
+    border-radius: 12px;
+    border: 2px solid var(--primary);
+    background: white;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    box-shadow: 0 1px 4px rgba(37,99,235,.1);
+  }
+  .quick-replies button:hover {
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 4px 12px rgba(37,99,235,.25);
+    transform: translateY(-1px);
+  }
+  /* ── Text Input ── */
+  .chat-input-area {
+    padding: 16px 24px 16px 104px;
+    border-top: 1px solid var(--gray-200);
+    display: none;
+    gap: 8px;
+  }
+  .chat-input-area.visible { display: flex; }
+  .chat-input-area input {
+    flex: 1;
+    padding: 12px 16px;
+    border: 2px solid var(--gray-300);
+    border-radius: 12px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .chat-input-area input:focus { border-color: var(--primary); }
+  .chat-input-area button {
+    padding: 12px 22px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .chat-input-area button:hover { background: var(--primary-dark); }
+  /* ── Scoring Sidebar ── */
+  .sidebar {
+    width: 320px;
+    background: var(--gray-50);
+    border-left: 1px solid var(--gray-200);
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .sidebar h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gray-500);
+    text-transform: uppercase;
+    letter-spacing: .8px;
+  }
+  .score-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    border: 1px solid var(--gray-200);
+    display: flex;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .thermo-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 32px;
+    flex-shrink: 0;
+  }
+  .thermo-track {
+    flex: 1;
+    width: 14px;
+    min-height: 80px;
+    background: var(--gray-100);
+    border-radius: 99px;
+    position: relative;
+    overflow: hidden;
+    border: 1.5px solid var(--gray-200);
+  }
+  .thermo-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 0%;
+    border-radius: 99px;
+    transition: height .6s ease, background .4s ease;
+    background: var(--gray-300);
+  }
+  .thermo-fill.cold { background: #60A5FA; }
+  .thermo-fill.warm { background: #FBBF24; }
+  .thermo-fill.hot { background: #F59E0B; }
+  .thermo-fill.fire { background: #EF4444; }
+  .thermo-fill.qualified { background: #10B981; }
+  .thermo-fill.dq { background: #EF4444; }
+  .thermo-bulb {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--gray-200);
+    border: 1.5px solid var(--gray-200);
+    transition: background .4s, border-color .4s;
+    flex-shrink: 0;
+  }
+  .thermo-bulb.cold { background: #DBEAFE; border-color: #93C5FD; }
+  .thermo-bulb.warm { background: #FEF3C7; border-color: #FCD34D; }
+  .thermo-bulb.hot { background: #FDE68A; border-color: #F59E0B; }
+  .thermo-bulb.fire { background: #FEE2E2; border-color: #EF4444; }
+  .thermo-bulb.qualified { background: #D1FAE5; border-color: #10B981; }
+  .thermo-bulb.dq { background: #FEE2E2; border-color: #EF4444; }
+  .thermo-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--gray-400);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    transition: color .4s;
+  }
+  .thermo-label.cold { color: #60A5FA; }
+  .thermo-label.warm { color: #F59E0B; }
+  .thermo-label.hot { color: #EF4444; }
+  .thermo-label.qualified { color: #10B981; }
+  .thermo-label.dq { color: #EF4444; }
+  /* Disqualified sidebar state */
+  .sidebar.dq-state .score-card {
+    border-color: var(--red);
+    background: #FFF5F5;
+  }
+  .sidebar.dq-state .score-number {
+    color: var(--red) !important;
+    text-decoration: line-through;
+    text-decoration-thickness: 3px;
+  }
+  .sidebar.dq-state .criteria-item:not(.dq-reason) {
+    opacity: .35;
+    filter: grayscale(60%);
+    pointer-events: none;
+  }
+  .sidebar.dq-state .criteria-item.dq-reason {
+    border-color: var(--red);
+    background: #FFF5F5;
+    box-shadow: 0 0 0 1px var(--red);
+  }
+  .dq-badge {
+    display: none;
+    padding: 10px 16px;
+    background: var(--red);
+    color: white;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: .5px;
+    animation: fadeIn .4s ease;
+  }
+  .dq-badge.visible { display: block; }
+  .dq-badge .dq-reason-text {
+    font-weight: 400;
+    font-size: 11px;
+    margin-top: 4px;
+    opacity: .9;
+  }
+  .score-details { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .score-details .score-number {
+    font-size: 44px;
+    font-weight: 700;
+    color: var(--gray-300);
+    transition: color .4s;
+    line-height: 1;
+  }
+  .score-details .score-label {
+    font-size: 12px;
+    color: var(--gray-400);
+    margin-top: 4px;
+  }
+  .score-details .score-status {
+    margin-top: 10px;
+    padding: 5px 12px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-block;
+    background: var(--gray-200);
+    color: var(--gray-500);
+    transition: all .4s;
+    width: fit-content;
+  }
+  .criteria-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .criteria-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    border: 1px solid var(--gray-100);
+    transition: all .3s;
+  }
+  .criteria-item .icon {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    background: var(--gray-200);
+    color: var(--gray-400);
+    flex-shrink: 0;
+    transition: all .3s;
+  }
+  .criteria-item .icon.pass { background: var(--green-light); color: var(--green); }
+  .criteria-item .icon.fail { background: var(--red-light); color: var(--red); }
+  .criteria-item .icon.bonus { background: var(--blue-bonus-light); color: var(--blue-bonus); }
+  .criteria-item .icon.warn { background: var(--accent-light); color: var(--accent-dark); }
+  .criteria-item .details { flex: 1; min-width: 0; }
+  .criteria-item .details .label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray-700);
+  }
+  .criteria-item .details .sublabel {
+    font-size: 11px;
+    color: var(--gray-400);
+    margin-top: 1px;
+  }
+  .criteria-item .weight {
+    font-size: 11px;
+    color: var(--gray-400);
+    font-weight: 500;
+    flex-shrink: 0;
+    text-align: right;
+    min-width: 48px;
+  }
+  .criteria-item .weight .earned {
+    font-weight: 700;
+    font-size: 13px;
+    display: block;
+    line-height: 1.2;
+  }
+  .criteria-item .weight .earned.pending { color: var(--gray-300); }
+  .criteria-item .weight .earned.scored { color: var(--green); }
+  .criteria-item .weight .earned.zero { color: var(--red); }
+  .criteria-item .weight .earned.partial { color: var(--accent-dark); }
+  .criteria-item .weight .possible {
+    font-size: 10px;
+    color: var(--gray-400);
+  }
+  /* ── Booking Panel ── */
+  .booking-panel {
+    padding: 20px 24px;
+    margin-left: 80px;
+    background: var(--green-light);
+    border-top: 2px solid var(--green);
+    animation: fadeIn .4s ease;
+    display: none;
+  }
+  .booking-panel.visible { display: block; }
+  .booking-panel h3 { font-size: 16px; color: var(--gray-800); margin-bottom: 4px; }
+  .booking-panel p { font-size: 13px; color: var(--gray-500); margin-bottom: 16px; }
+  .date-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .date-tab {
+    padding: 10px 16px;
+    border: 2px solid var(--gray-200);
+    border-radius: 10px;
+    background: white;
+    cursor: pointer;
+    text-align: center;
+    min-width: 90px;
+    transition: all .15s;
+    flex-shrink: 0;
+  }
+  .date-tab:hover { border-color: var(--green); }
+  .date-tab.selected { border-color: var(--green); background: var(--green); color: white; }
+  .date-tab .day-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .date-tab .day-date { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .date-tab.selected .day-name, .date-tab.selected .day-date { color: white; }
+  .time-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .time-slot {
+    padding: 10px 8px;
+    border: 2px solid var(--gray-200);
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all .15s;
+  }
+  .time-slot:hover { border-color: var(--green); }
+  .time-slot.selected { border-color: var(--green); background: var(--green); color: white; }
+  .time-slot.unavailable {
+    opacity: .4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+  }
+  .slot-confirm-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    display: none;
+  }
+  .slot-confirm-btn.visible { display: block; }
+  .slot-confirm-btn:hover { background: #059669; }
+  .slot-confirm-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .contact-form {
+    padding: 20px 24px;
+    margin-left: 80px;
+    background: var(--green-light);
+    border-top: 2px solid var(--green);
+    animation: fadeIn .4s ease;
+    display: none;
+  }
+  .contact-form.visible { display: block; }
+  .contact-form h3 { font-size: 16px; color: var(--gray-800); margin-bottom: 4px; }
+  .contact-form p { font-size: 13px; color: var(--gray-500); margin-bottom: 16px; }
+  .contact-form .form-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .contact-form input {
+    padding: 12px 14px;
+    border: 2px solid var(--gray-300);
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+    transition: border-color .15s;
+  }
+  .contact-form input:focus { border-color: var(--green); }
+  .contact-form .full-width { grid-column: 1 / -1; }
+  .contact-form .submit-btn {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    padding: 12px;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .contact-form .submit-btn:hover { background: #059669; }
+  .selected-time-badge {
+    display: inline-block;
+    padding: 6px 14px;
+    background: white;
+    border: 1.5px solid var(--green);
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--green);
+    margin-bottom: 14px;
+  }
+  .dq-panel {
+    padding: 20px 24px;
+    margin-left: 80px;
+    background: var(--gray-50);
+    border-top: 2px solid var(--gray-300);
+    animation: fadeIn .4s ease;
+    display: none;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .dq-panel.visible { display: block; }
+  .dq-panel h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gray-800);
+    margin-bottom: 12px;
+  }
+  .faq-list { display: flex; flex-direction: column; gap: 8px; }
+  .faq-item {
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .faq-item summary {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .faq-item summary::before {
+    content: '▸';
+    transition: transform .2s;
+    flex-shrink: 0;
+  }
+  .faq-item[open] summary::before { transform: rotate(90deg); }
+  .faq-item .faq-body {
+    padding: 0 16px 14px;
+    font-size: 13px;
+    color: var(--gray-600);
+    line-height: 1.6;
+  }
+  .faq-item .faq-body a {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 12px 16px;
+    align-self: flex-start;
+    animation: fadeIn .2s ease;
+  }
+  .typing-indicator span {
+    width: 8px; height: 8px;
+    background: var(--primary-light);
+    border-radius: 50%;
+    animation: bounce .6s infinite alternate;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: .15s; }
+  .typing-indicator span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { to { transform: translateY(-4px); opacity: .5; } }
+  .confirmation-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .confirmation-overlay.visible { display: flex; }
+  .confirmation-box {
+    background: white;
+    border-radius: 16px;
+    padding: 40px;
+    text-align: center;
+    max-width: 400px;
+    animation: fadeIn .3s ease;
+  }
+  .confirmation-box .check {
+    width: 64px; height: 64px;
+    background: var(--green-light);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    margin: 0 auto 16px;
+  }
+  .confirmation-box h3 { font-size: 20px; margin-bottom: 8px; }
+  .confirmation-box p { font-size: 14px; color: var(--gray-500); line-height: 1.5; }
+  .confirmation-box button {
+    margin-top: 20px;
+    padding: 10px 28px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .message { max-width: 88%; }
+    .progress-rail { width: 60px; }
+    .chat-messages { padding-left: 74px; }
+    .quick-replies { padding-left: 74px; }
+    .chat-input-area { padding-left: 74px; }
+    .booking-panel { margin-left: 60px; }
+    .contact-form { margin-left: 60px; }
+    .dq-panel { margin-left: 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">☀️</div>
+  <h1>Ray-Bot</h1>
+  <span class="badge">Solar Assistant Demo</span>
+  <div class="spacer"></div>
+  <button class="restart-btn" onclick="restartConversation()">↻ Start Over</button>
+</div>
+<div class="main">
+  <div class="chat-panel">
+    <div class="progress-rail" id="progressRail"></div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="quick-replies" id="quickReplies"></div>
+    <div class="chat-input-area" id="chatInput">
+      <input type="text" id="textInput" placeholder="Type your answer…" />
+      <button onclick="handleTextSubmit()">Send</button>
+    </div>
+    <div class="booking-panel" id="bookingPanel">
+      <h3>🎉 You qualify — let's get you on the calendar!</h3>
+      <p>Pick a day and time that works for a quick 15-min call with a solar specialist.</p>
+      <div class="date-tabs" id="dateTabs"></div>
+      <div class="time-slots" id="timeSlots"></div>
+      <button class="slot-confirm-btn" id="slotConfirmBtn" disabled onclick="confirmTimeSlot()">Confirm This Time</button>
+    </div>
+    <div class="contact-form" id="contactForm">
+      <h3>Almost there — how should we reach you?</h3>
+      <div class="selected-time-badge" id="selectedTimeBadge"></div>
+      <p>Your solar specialist will call at the time above. Just need a few details:</p>
+      <div class="form-fields">
+        <input type="text" id="cfFirstName" placeholder="First name" />
+        <input type="text" id="cfLastName" placeholder="Last name" />
+        <input type="tel" id="cfPhone" placeholder="Phone number" class="full-width" />
+        <input type="email" id="cfEmail" placeholder="Email address" class="full-width" />
+        <button class="submit-btn" onclick="submitContactForm()">Book My Free Consultation</button>
+      </div>
+    </div>
+    <div class="dq-panel" id="dqRenterPanel">
+      <h3>💡 Energy Savings Tips for Renters</h3>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>How can I lower my electricity bill as a renter?</summary>
+          <div class="faq-body">Simple changes can make a big difference: switch to LED bulbs (saves ~$75/year), use smart power strips to eliminate phantom loads, and seal drafts around windows with weatherstripping. Many of these cost under $20 and pay for themselves within a month.</div>
+        </details>
+        <details class="faq-item">
+          <summary>Can renters use any solar options?</summary>
+          <div class="faq-body">Yes! Community solar programs let you subscribe to a local solar farm and get credits on your bill — no rooftop installation needed. Check <a href="#">DSIRE</a> (Database of State Incentives) to see what's available in your area. Some programs save 10-15% on monthly bills.</div>
+        </details>
+        <details class="faq-item">
+          <summary>What are the best energy-efficient upgrades I can do without owning?</summary>
+          <div class="faq-body">Focus on plug-in solutions: portable heat pumps for heating/cooling, smart thermostats (many are renter-friendly), energy-efficient window inserts (like Indow), and ENERGY STAR appliances if you're replacing anything. Even switching to cold-water laundry saves ~$60/year.</div>
+        </details>
+        <details class="faq-item">
+          <summary>Are there rebates or programs for renters?</summary>
+          <div class="faq-body">Many utilities offer free energy audits, rebates on efficient appliances, and weatherization programs regardless of ownership. The federal Low Income Home Energy Assistance Program (LIHEAP) also helps eligible renters. Contact your utility company to see what's available.</div>
+        </details>
+      </div>
+    </div>
+    <div class="dq-panel" id="dqLowBillPanel">
+      <h3>📊 Solar ROI & Energy Efficiency Info</h3>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>Why does my bill amount matter for solar ROI?</summary>
+          <div class="faq-body">Solar panels typically cost $15,000–$25,000 before incentives. With the 30% federal tax credit, that drops to $10,500–$17,500. If your bill is under $150/mo ($1,800/year), the payback period stretches beyond 8–10 years. At higher bills, payback can be as fast as 5–6 years, making the investment much more attractive.</div>
+        </details>
+        <details class="faq-item">
+          <summary>What can I do to improve my home's energy efficiency first?</summary>
+          <div class="faq-body">Great question! Start with the biggest impact items: upgrade insulation (especially attic), seal air leaks, replace old HVAC systems with heat pumps, and switch to ENERGY STAR appliances. Many homeowners find their bills increase over time — and when they do, solar becomes a no-brainer. <a href="#">See our full efficiency guide →</a></div>
+        </details>
+        <details class="faq-item">
+          <summary>Should I still consider solar even with a lower bill?</summary>
+          <div class="faq-body">It depends on your goals. If you want energy independence, protection from rate increases, or to increase home value (solar adds ~4% to home value on average), it can still make sense. Smaller systems are more affordable, and electricity rates rise 2-3% per year on average, so your savings grow over time.</div>
+        </details>
+        <details class="faq-item">
+          <summary>What incentives & tax credits are available?</summary>
+          <div class="faq-body">The federal Investment Tax Credit (ITC) covers 30% of system costs through 2032. Many states add their own rebates, SRECs (Solar Renewable Energy Credits), and property tax exemptions. Use the <a href="#">DSIRE database</a> to find incentives in your zip code. These can dramatically improve ROI even at lower bill amounts.</div>
+        </details>
+      </div>
+    </div>
+  </div>
+  <div class="sidebar">
+    <div class="dq-badge" id="dqBadge">
+      DISQUALIFIED
+      <div class="dq-reason-text" id="dqReasonText"></div>
+    </div>
+    <h2>Lead Scoring</h2>
+    <div class="score-card">
+      <div class="thermo-wrap">
+        <div class="thermo-label" id="thermoLabel">cold</div>
+        <div class="thermo-track">
+          <div class="thermo-fill" id="thermoFill"></div>
+        </div>
+        <div class="thermo-bulb" id="thermoBulb"></div>
+      </div>
+      <div class="score-details">
+        <div class="score-number" id="scoreNumber">0</div>
+        <div class="score-label">out of 115 possible</div>
+        <div class="score-status" id="scoreStatus">Gathering info…</div>
+      </div>
+    </div>
+    <h2>Lead Source</h2>
+    <div class="criteria-list">
+      <div class="criteria-item" id="crit-source">
+        <div class="icon" id="icon-source">🔗</div>
+        <div class="details">
+          <div class="label">Traffic Source</div>
+          <div class="sublabel" id="sub-source">Detecting…</div>
+        </div>
+        <div class="weight" id="weight-source"><span class="earned pending">?</span><span class="possible">/ 15</span></div>
+      </div>
+    </div>
+    <h2>Hard Qualifiers</h2>
+    <div class="criteria-list" id="hardCriteria">
+      <div class="criteria-item" id="crit-homeowner">
+        <div class="icon" id="icon-homeowner">🏠</div>
+        <div class="details">
+          <div class="label">Homeowner</div>
+          <div class="sublabel" id="sub-homeowner">Pending</div>
+        </div>
+        <div class="weight" id="weight-homeowner"><span class="earned pending">?</span><span class="possible">/ 30</span></div>
+      </div>
+      <div class="criteria-item" id="crit-bill">
+        <div class="icon" id="icon-bill">💡</div>
+        <div class="details">
+          <div class="label">Electric Bill > $150/mo</div>
+          <div class="sublabel" id="sub-bill">Pending</div>
+        </div>
+        <div class="weight" id="weight-bill"><span class="earned pending">?</span><span class="possible">/ 25</span></div>
+      </div>
+    </div>
+    <h2>Weighted Signals</h2>
+    <div class="criteria-list" id="bonusCriteria">
+      <div class="criteria-item" id="crit-roof">
+        <div class="icon" id="icon-roof">🏗️</div>
+        <div class="details">
+          <div class="label">Roof Condition</div>
+          <div class="sublabel" id="sub-roof">Pending</div>
+        </div>
+        <div class="weight" id="weight-roof"><span class="earned pending">?</span><span class="possible">/ 15</span></div>
+      </div>
+      <div class="criteria-item" id="crit-timeline">
+        <div class="icon" id="icon-timeline">📅</div>
+        <div class="details">
+          <div class="label">Timeline</div>
+          <div class="sublabel" id="sub-timeline">Pending</div>
+        </div>
+        <div class="weight" id="weight-timeline"><span class="earned pending">?</span><span class="possible">/ 15</span></div>
+      </div>
+      <div class="criteria-item" id="crit-finance">
+        <div class="icon" id="icon-finance">💰</div>
+        <div class="details">
+          <div class="label">Financing Awareness</div>
+          <div class="sublabel" id="sub-finance">Pending</div>
+        </div>
+        <div class="weight" id="weight-finance"><span class="earned pending">?</span><span class="possible">/ 10</span></div>
+      </div>
+      <div class="criteria-item" id="crit-ownership">
+        <div class="icon" id="icon-ownership">👤</div>
+        <div class="details">
+          <div class="label">Ownership Type</div>
+          <div class="sublabel" id="sub-ownership">Pending</div>
+        </div>
+        <div class="weight" id="weight-ownership"><span class="earned pending">?</span><span class="possible">/ 5</span></div>
+      </div>
+      <div class="criteria-item" id="crit-zip">
+        <div class="icon" id="icon-zip">📍</div>
+        <div class="details">
+          <div class="label">Zip Code</div>
+          <div class="sublabel" id="sub-zip">Pending</div>
+        </div>
+        <div class="weight" id="weight-zip"><span class="earned pending">?</span><span class="possible">/ —</span></div>
+      </div>
+    </div>
+    <div style="margin-top: auto; padding-top: 16px; border-top: 1px dashed var(--gray-300);">
+      <div style="font-size: 11px; font-weight: 600; color: var(--gray-400); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px;">Demo: Simulate Lead Source</div>
+      <select id="sourceSimulator" onchange="simulateSource(this.value)" style="width: 100%; padding: 8px 10px; border: 1.5px solid var(--gray-300); border-radius: 8px; font-size: 12px; color: var(--gray-600); background: white; cursor: pointer;">
+        <option value="">— Pick a source to test —</option>
+        <option value="ev_forum">EV Owner Forum</option>
+        <option value="ev_subreddit">EV Subreddit (r/electricvehicles)</option>
+        <option value="solar_forum">Solar / Green Energy Forum</option>
+        <option value="google_search">Google Search Ad</option>
+        <option value="youtube">YouTube Pre-roll Ad</option>
+        <option value="nextdoor">Nextdoor</option>
+        <option value="facebook">Facebook Ad</option>
+        <option value="instagram">Instagram Ad</option>
+        <option value="tiktok">TikTok Ad</option>
+        <option value="direct">Direct / Organic</option>
+      </select>
+    </div>
+  </div>
+</div>
+<div class="confirmation-overlay" id="confirmOverlay">
+  <div class="confirmation-box">
+    <div class="check">✅</div>
+    <h3>You're all set!</h3>
+    <p>A Ray-Bot solar specialist will call you at your selected time. Keep an eye on your phone!</p>
+    <button onclick="document.getElementById('confirmOverlay').classList.remove('visible')">Close</button>
+  </div>
+</div>
+<script>
+// ── EmailJS Configuration ──
+// 1. Create a free account at https://www.emailjs.com
+// 2. Add an email service (Gmail, Outlook, etc.) → copy the Service ID
+// 3. Create an email template with variables: {{to_email}}, {{first_name}}, {{last_name}}, {{date}}, {{time}}, {{phone}}, {{zip_code}}
+// 4. Paste your IDs below:
+const EMAILJS_PUBLIC_KEY = 'YOUR_PUBLIC_KEY';
+const EMAILJS_SERVICE_ID = 'YOUR_SERVICE_ID';
+const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';
+
+if (EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
+  emailjs.init(EMAILJS_PUBLIC_KEY);
+}
+
+const chatMessages = document.getElementById('chatMessages');
+const quickReplies = document.getElementById('quickReplies');
+const chatInputArea = document.getElementById('chatInput');
+const textInput = document.getElementById('textInput');
+const progressRail = document.getElementById('progressRail');
+const lead = {
+  homeowner: null,
+  ownershipType: null,
+  bill: null,
+  billAmount: '',
+  roof: null,
+  roofAge: '',
+  roofProceed: null,
+  zipCode: '',
+  timeline: null,
+  finance: null,
+  source: null,
+};
+let score = 0;
+let sourceScoreApplied = 0;
+let hardPass = { homeowner: false, bill: false };
+let currentStep = 0;
+const FIELD_ORDER = ['homeowner', 'zipCode', 'bill', 'roof', 'timeline', 'finance'];
+const answeredFields = new Set();
+const SOURCE_SCORES = {
+  ev_forum:       { pts: 15, label: 'EV Owner Forum',        note: 'EV owners are ideal solar buyers — very high intent' },
+  ev_subreddit:   { pts: 14, label: 'EV Subreddit',          note: 'Engaged EV community — high intent' },
+  solar_forum:    { pts: 13, label: 'Solar / Green Forum',   note: 'Actively researching solar — high intent' },
+  google_search:  { pts: 11, label: 'Google Search Ad',      note: 'Active search intent — strong signal' },
+  youtube:        { pts: 8,  label: 'YouTube Ad',            note: 'Video engagement — moderate intent' },
+  nextdoor:       { pts: 9,  label: 'Nextdoor',              note: 'Local homeowner community — good signal' },
+  facebook:       { pts: 5,  label: 'Facebook Ad',           note: 'Broad audience — lower intent' },
+  instagram:      { pts: 4,  label: 'Instagram Ad',          note: 'Broad audience — lower intent' },
+  tiktok:         { pts: 3,  label: 'TikTok Ad',             note: 'Youngest demo — lowest intent' },
+  direct:         { pts: 7,  label: 'Direct / Organic',      note: 'Came directly — moderate intent' },
+};
+function detectLeadSource() {
+  const params = new URLSearchParams(window.location.search);
+  const src = params.get('utm_source') || params.get('source');
+  if (src && SOURCE_SCORES[src]) {
+    applySource(src);
+  }
+}
+function simulateSource(src) {
+  if (!src) return;
+  if (sourceScoreApplied > 0) {
+    score -= sourceScoreApplied;
+    sourceScoreApplied = 0;
+  }
+  applySource(src);
+  document.getElementById('scoreNumber').textContent = score;
+  const el = document.getElementById('scoreNumber');
+  if (score >= 75) el.style.color = '#10B981';
+  else if (score >= 50) el.style.color = '#2563EB';
+  else if (score > 0) el.style.color = '#6B7280';
+  updateThermometer();
+}
+function applySource(src) {
+  const info = SOURCE_SCORES[src];
+  if (!info) return;
+  lead.source = src;
+  sourceScoreApplied = info.pts;
+  addScore(info.pts);
+  updateWeight('source', info.pts, 15);
+  let status = 'bonus';
+  if (info.pts >= 12) status = 'pass';
+  else if (info.pts <= 5) status = 'warn';
+  updateCriteria('source', status, `${info.label} — ${info.note}`);
+}
+function getTimelineScore(choice) {
+  const month = new Date().getMonth();
+  const monthsToSummer = (5 - month + 12) % 12 || 12;
+  const monthsToYearEnd = (11 - month + 12) % 12 || 12;
+  const scores = {
+    asap: 15,
+    by_summer: monthsToSummer <= 4 ? 13 : 10,
+    by_year_end: monthsToYearEnd <= 4 ? 10 : 7,
+    flexible: 4,
+  };
+  return scores[choice] || 4;
+}
+function getTimelineLabel(choice) {
+  const month = new Date().getMonth();
+  const monthsToSummer = (5 - month + 12) % 12 || 12;
+  const labels = {
+    asap: 'ASAP — highest urgency',
+    by_summer: monthsToSummer <= 3 ? `By summer (${monthsToSummer}mo away — urgent!)` : `By summer (${monthsToSummer}mo away)`,
+    by_year_end: 'By end of year',
+    flexible: 'Flexible / exploring',
+  };
+  return labels[choice] || choice;
+}
+const WEIGHTS = {
+  homeowner: { sole: 30, joint: 25, agent: 15, plan_to_buy: 15, rent: 0 },
+  bill: { over250: 25, over150: 20, over100: 8, under100: 3 },
+  roof: { under5: 15, fiveTo10: 15, tenTo20_proceed: 6, twentyPlus_proceed: 4 },
+  finance: { cash: 10, loan: 8, lease: 6, ppa: 6, unsure: 3 },
+  ownership: { sole: 5, joint: 3, agent: 2 },
+};
+function isServiceableZip(zip) {
+  const cleaned = zip.replace(/\D/g, '');
+  if (cleaned.length < 5) return false;
+  const prefix = parseInt(cleaned.substring(0, 3));
+  if (prefix >= 995) return false;
+  if (prefix === 967 || prefix === 968) return false;
+  if (prefix >= 6 && prefix <= 9) return false;
+  if (prefix === 969) return false;
+  if (prefix === 0) return false;
+  return true;
+}
+function parseFreeformInput(text) {
+  const lower = text.toLowerCase().trim();
+  const results = {};
+  if (/\b(sole|only|just me|i own|owned?|owner)\b/.test(lower)) {
+    results.homeowner = { type: 'sole', text: 'Sole owner' };
+  } else if (/\b(joint|spouse|partner|married|we own|together)\b/.test(lower)) {
+    results.homeowner = { type: 'joint', text: 'Joint owner' };
+  } else if (/\b(rent|renting|renter|apartment|tenant)\b/.test(lower)) {
+    results.homeowner = { type: 'rent', text: 'Renting' };
+  } else if (/\b(plan to buy|going to buy|looking to buy|will buy|intend to buy)\b/.test(lower)) {
+    results.homeowner = { type: 'plan_to_buy', text: 'Plan to buy' };
+  } else if (/\b(collecting for|on behalf of|for a|agent|friend|representative)\b/.test(lower)) {
+    results.homeowner = { type: 'agent', text: 'Agent' };
+  }
+  const zipMatch = text.match(/\b(\d{5})\b/);
+  if (zipMatch) {
+    results.zipCode = zipMatch[1];
+  }
+  const billMatch = text.match(/\$?(\d+(?:,\d+)?)\s*(?:\/|per)?\s*month/i) ||
+                    text.match(/(?:around|about|roughly|approximately|~)\s*\$?(\d+)/i) ||
+                    text.match(/\$(\d+(?:,\d+)?)/);
+  if (billMatch) {
+    const amount = parseInt(billMatch[1].replace(/,/g, ''));
+    if (amount >= 250) results.bill = { type: 'over250', amount };
+    else if (amount >= 150) results.bill = { type: 'over150', amount };
+    else if (amount >= 100) results.bill = { type: 'over100', amount };
+    else if (amount >= 0) results.bill = { type: 'under100', amount };
+  }
+  if (/\b(brand ?new|new roof|just|recently|1 year|2 year|3 year|4 year|under 5)\b/i.test(lower)) {
+    results.roof = { type: 'under5', label: 'Under 5 years' };
+  } else if (/\b(5 ?- ?10|5 to 10|5 years|6 year|7 year|8 year|9 year)\b/i.test(lower)) {
+    results.roof = { type: 'fiveTo10', label: '5-10 years' };
+  } else if (/\b(10 ?- ?20|10 to 20|10 year|11|12|15|16|18|19)\b/i.test(lower)) {
+    results.roof = { type: 'tenTo20', label: '10-20 years' };
+  } else if (/\b(20[\+ ]|25|30|40|old|not sure|don't know|no idea)\b/i.test(lower)) {
+    results.roof = { type: 'twentyPlus', label: '20+ years' };
+  }
+  if (/\b(asap|right away|immediately|right now|this month|urgent|today|as soon as)\b/i.test(lower)) {
+    results.timeline = 'asap';
+  } else if (/\b(summer|spring|before summer|this spring|by june|by may)\b/i.test(lower)) {
+    results.timeline = 'by_summer';
+  } else if (/\b(end of year|year end|fall|winter|december|by december|by year end)\b/i.test(lower)) {
+    results.timeline = 'by_year_end';
+  } else if (/\b(flexible|exploring|no rush|just looking|browsing|whenever|anytime)\b/i.test(lower)) {
+    results.timeline = 'flexible';
+  }
+  if (/\b(cash|outright|pay full|upfront|all at once)\b/i.test(lower)) {
+    results.finance = 'cash';
+  } else if (/\b(loan|finance|financing|monthly|payments|monthly payment)\b/i.test(lower)) {
+    results.finance = 'loan';
+  } else if (/\b(lease|leasing)\b/i.test(lower)) {
+    results.finance = 'lease';
+  } else if (/\b(ppa|power purchase)\b/i.test(lower)) {
+    results.finance = 'ppa';
+  } else if (/\b(not sure|unsure|don't know|no idea|idk|undecided)\b/i.test(lower)) {
+    results.finance = 'unsure';
+  }
+  return results;
+}
+function getNextUnansweredField() {
+  for (const field of FIELD_ORDER) {
+    if (!answeredFields.has(field)) {
+      const fieldToStep = {
+        'homeowner': 0,
+        'zipCode': 1,
+        'bill': 2,
+        'roof': 3,
+        'timeline': 5,
+        'finance': 6,
+      };
+      return fieldToStep[field];
+    }
+  }
+  return 'qualified';
+}
+function updateProgressRail() {
+  progressRail.innerHTML = '';
+  const steps_data = [
+    { field: 'homeowner', emoji: '🏠', label: 'Homeowner' },
+    { field: 'zipCode', emoji: '📍', label: 'Zip Code' },
+    { field: 'bill', emoji: '💡', label: 'Bill' },
+    { field: 'roof', emoji: '🏗️', label: 'Roof' },
+    { field: 'timeline', emoji: '📅', label: 'Timeline' },
+    { field: 'finance', emoji: '💰', label: 'Financing' },
+  ];
+  const answered = [];
+  const currentField = getCurrentQuestionField();
+  let currentItem = null;
+  const unanswered = [];
+  for (const item of steps_data) {
+    if (answeredFields.has(item.field)) {
+      answered.push(item);
+    } else if (item.field === currentField) {
+      currentItem = item;
+    } else {
+      unanswered.push(item);
+    }
+  }
+  // Order: answered steps, then current step, then remaining unanswered
+  const allOrdered = [...answered];
+  if (currentItem) allOrdered.push(currentItem);
+  allOrdered.push(...unanswered);
+
+  allOrdered.forEach((item, idx) => {
+    // Add step node
+    const step = document.createElement('div');
+    step.className = 'progress-step';
+    let dotClass = '';
+    if (answeredFields.has(item.field)) {
+      dotClass = 'answered';
+    } else if (item.field === currentField) {
+      dotClass = 'current';
+    } else {
+      dotClass = 'unanswered';
+    }
+    step.innerHTML = `
+      <div class="progress-dot ${dotClass}">${item.emoji}</div>
+      <div class="progress-label">${item.label}</div>
+    `;
+    progressRail.appendChild(step);
+
+    // Add connector line between steps (not after the last one)
+    if (idx < allOrdered.length - 1) {
+      const connector = document.createElement('div');
+      connector.className = 'progress-connector';
+      const thisAnswered = answeredFields.has(item.field);
+      const nextItem = allOrdered[idx + 1];
+      const nextAnswered = answeredFields.has(nextItem.field);
+      if (thisAnswered && nextAnswered) {
+        connector.classList.add('completed');
+      } else if (thisAnswered && nextItem.field === currentField) {
+        connector.classList.add('to-current');
+      }
+      progressRail.appendChild(connector);
+    }
+  });
+}
+function getCurrentQuestionField() {
+  if (currentStep === 0) return 'homeowner';
+  if (currentStep === 1) return 'zipCode';
+  if (currentStep === 2) return 'bill';
+  if (currentStep === 3 || currentStep === 4) return 'roof';
+  if (currentStep === 5) return 'timeline';
+  if (currentStep === 6) return 'finance';
+  return null;
+}
+const dqMessages = {
+  dq_renter: "I totally understand! Unfortunately solar installation requires home ownership since it's a long-term investment on the property. But I've got some great resources for you on saving energy as a renter — check them out below! 👇",
+  dq_lowbill: "Thanks for sharing! With your current bill, the savings from solar might not fully cover the installation cost right now. But that doesn't mean there aren't great options — take a look at the ROI breakdown and energy efficiency tips below. As electricity rates rise, solar could make great sense for you down the road! 👇",
+  dq_roof_pause: "Totally fair — it's smart to take care of the roof first. When you're ready to revisit solar, we'll be here! In the meantime, here's a free guide with energy-saving tips.",
+  dq_zip: "Unfortunately, it looks like we don't currently service the area around that zip code. We're expanding quickly though! If you'd like, drop us your email and we'll let you know as soon as we're available in your area.",
+};
+function addBotMessage(text) {
+  return new Promise(resolve => {
+    const typing = document.createElement('div');
+    typing.className = 'typing-indicator';
+    typing.innerHTML = '<span></span><span></span><span></span>';
+    chatMessages.appendChild(typing);
+    scrollToBottom();
+    setTimeout(() => {
+      typing.remove();
+      const div = document.createElement('div');
+      div.className = 'message bot';
+      div.innerHTML = `<div class="bot-name">Ray-Bot</div>${text}`;
+      chatMessages.appendChild(div);
+      scrollToBottom();
+      resolve();
+    }, 800 + Math.random() * 600);
+  });
+}
+function addUserMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'message user';
+  div.textContent = text;
+  chatMessages.appendChild(div);
+  scrollToBottom();
+}
+function showQuickReplies(replies) {
+  quickReplies.innerHTML = '';
+  replies.forEach(r => {
+    const btn = document.createElement('button');
+    btn.textContent = r.label;
+    btn.onclick = () => handleReply(r);
+    quickReplies.appendChild(btn);
+  });
+}
+function clearQuickReplies() { quickReplies.innerHTML = ''; }
+function showTextInput(placeholder) {
+  chatInputArea.classList.add('visible');
+  textInput.placeholder = placeholder || 'Type your answer…';
+  textInput.value = '';
+  textInput.focus();
+}
+function hideTextInput() { chatInputArea.classList.remove('visible'); }
+function scrollToBottom() { chatMessages.scrollTop = chatMessages.scrollHeight; }
+const MAX_SCORE = 115;
+function addScore(points) {
+  score += points;
+  document.getElementById('scoreNumber').textContent = score;
+  const el = document.getElementById('scoreNumber');
+  if (score >= 75) el.style.color = '#10B981';
+  else if (score >= 50) el.style.color = '#2563EB';
+  else if (score > 0) el.style.color = '#6B7280';
+  updateThermometer();
+}
+function updateThermometer() {
+  const pct = Math.min(100, Math.round((score / MAX_SCORE) * 100));
+  const fill = document.getElementById('thermoFill');
+  const bulb = document.getElementById('thermoBulb');
+  const label = document.getElementById('thermoLabel');
+  fill.style.height = pct + '%';
+  fill.classList.remove('cold','warm','hot','fire','qualified');
+  bulb.classList.remove('cold','warm','hot','fire','qualified');
+  label.classList.remove('cold','warm','hot','fire','qualified');
+  let tier;
+  if (pct >= 65) { tier = 'qualified'; label.textContent = 'hot'; }
+  else if (pct >= 45) { tier = 'hot'; label.textContent = 'warm'; }
+  else if (pct >= 25) { tier = 'warm'; label.textContent = 'cool'; }
+  else { tier = 'cold'; label.textContent = 'cold'; }
+  fill.classList.add(tier);
+  bulb.classList.add(tier);
+  label.classList.add(tier);
+}
+function updateWeight(key, earned, max) {
+  const el = document.getElementById(`weight-${key}`);
+  if (!el) return;
+  const earnedSpan = el.querySelector('.earned');
+  const possibleSpan = el.querySelector('.possible');
+  if (earned === null || earned === undefined) {
+    earnedSpan.textContent = '?';
+    earnedSpan.className = 'earned pending';
+  } else if (earned === 0) {
+    earnedSpan.textContent = '0';
+    earnedSpan.className = 'earned zero';
+  } else if (max && earned < max) {
+    earnedSpan.textContent = earned;
+    earnedSpan.className = 'earned partial';
+  } else {
+    earnedSpan.textContent = earned;
+    earnedSpan.className = 'earned scored';
+  }
+  if (max !== undefined) {
+    possibleSpan.textContent = `/ ${max}`;
+  }
+}
+function updateCriteria(key, status, sublabel) {
+  const icon = document.getElementById(`icon-${key}`);
+  const sub = document.getElementById(`sub-${key}`);
+  if (!icon || !sub) return;
+  sub.textContent = sublabel;
+  icon.classList.remove('pass','fail','bonus','warn');
+  if (status === true) icon.classList.add('pass');
+  else if (status === false) icon.classList.add('fail');
+  else if (status === 'bonus') icon.classList.add('bonus');
+  else if (status === 'warn') icon.classList.add('warn');
+}
+function disqualifyLead(reason, criteriaKey) {
+  // Show DQ badge
+  document.getElementById('dqBadge').classList.add('visible');
+  document.getElementById('dqReasonText').textContent = reason;
+  // Put sidebar in DQ state
+  document.querySelector('.sidebar').classList.add('dq-state');
+  // Mark the failing criteria item
+  if (criteriaKey) {
+    const critEl = document.getElementById('crit-' + criteriaKey);
+    if (critEl) critEl.classList.add('dq-reason');
+  }
+  // Set thermometer to DQ state
+  const fill = document.getElementById('thermoFill');
+  const bulb = document.getElementById('thermoBulb');
+  const label = document.getElementById('thermoLabel');
+  fill.classList.remove('cold','warm','hot','fire','qualified');
+  bulb.classList.remove('cold','warm','hot','fire','qualified');
+  label.classList.remove('cold','warm','hot','fire','qualified');
+  fill.classList.add('dq');
+  bulb.classList.add('dq');
+  label.classList.add('dq');
+  label.textContent = 'dead';
+  fill.style.height = '100%';
+}
+function updateScoreStatus(text, color) {
+  const el = document.getElementById('scoreStatus');
+  el.textContent = text;
+  if (color === 'green') { el.style.background = '#D1FAE5'; el.style.color = '#059669'; }
+  else if (color === 'red') { el.style.background = '#FEE2E2'; el.style.color = '#DC2626'; }
+  else if (color === 'yellow') { el.style.background = '#FEF3C7'; el.style.color = '#D97706'; }
+  else if (color === 'blue') { el.style.background = '#DBEAFE'; el.style.color = '#1D4ED8'; }
+}
+async function goToStep(stepId) {
+  clearQuickReplies();
+  hideTextInput();
+  activeReplies = null;
+  updateProgressRail();
+  if (stepId === 'qualified') {
+    updateScoreStatus('✓ QUALIFIED', 'green');
+    await addBotMessage("You're a fantastic candidate for solar! 🎉 Based on what you've told me, you could save a lot on your energy bills. Let's get you on a quick call with one of our solar specialists — no pressure, just a personalized savings estimate. Pick a time below!");
+    generateTimeSlots();
+    document.getElementById('bookingPanel').classList.add('visible');
+    scrollToBottom();
+    return;
+  }
+  if (stepId === 'dq_zip') {
+    updateScoreStatus('✗ NOT SERVICEABLE', 'red');
+    disqualifyLead('Zip code not in service area', 'zip');
+    await addBotMessage(dqMessages.dq_zip);
+    showTextInput('Enter your email for updates…');
+    const emailHandler = (e) => {
+      if (e.key === 'Enter') {
+        const email = textInput.value.trim();
+        if (email) {
+          addUserMessage(email);
+          hideTextInput();
+          addBotMessage(`Thanks! We've noted ${email}. We'll reach out as soon as we're in your area. Have a great day! ☀️`);
+          textInput.removeEventListener('keydown', emailHandler);
+        }
+      }
+    };
+    textInput.removeEventListener('keydown', handleEnterKey);
+    textInput.addEventListener('keydown', emailHandler);
+    scrollToBottom();
+    return;
+  }
+  if (stepId === 'dq_renter') {
+    updateScoreStatus('✗ NOT QUALIFIED', 'red');
+    disqualifyLead('Renter — solar requires home ownership', 'homeowner');
+    await addBotMessage(dqMessages.dq_renter);
+    document.getElementById('dqRenterPanel').classList.add('visible');
+    scrollToBottom();
+    return;
+  }
+  if (stepId === 'dq_lowbill') {
+    updateScoreStatus('△ LOW BILL', 'yellow');
+    await addBotMessage(dqMessages.dq_lowbill);
+    document.getElementById('dqLowBillPanel').classList.add('visible');
+    scrollToBottom();
+    const lowBillReplies = [
+      {
+        label: "I'm still interested — tell me about smaller systems",
+        action: () => {
+          document.getElementById('dqLowBillPanel').classList.remove('visible');
+          lead.bill = true;
+          lead.smallSystem = true;
+          hardPass.bill = true;
+          updateCriteria('bill', 'warn', lead.billAmount + ' — smaller system path');
+          const smallPts = lead.billAmount === '$100-$150' ? 12 : 8;
+          addScore(smallPts);
+          updateWeight('bill', smallPts, 25);
+          updateScoreStatus('Gathering info…', '');
+        },
+        next: 'lowbill_continue'
+      },
+      {
+        label: "Thanks, maybe later!",
+        action: () => {},
+        next: 'dq_lowbill_final'
+      },
+    ];
+    showQuickReplies(lowBillReplies);
+    activeReplies = lowBillReplies;
+    showTextInput('Or type your answer…');
+    return;
+  }
+  if (stepId === 'lowbill_continue') {
+    await addBotMessage("Great thinking! A smaller solar system can still make a real dent in your bill and lock in savings as electricity rates climb. Many homeowners start small and expand later. Let's keep going — I just have a few more questions. 🔋");
+    await goToStep(3);
+    return;
+  }
+  if (stepId === 'dq_lowbill_final') {
+    disqualifyLead('Electric bill too low for strong ROI', 'bill');
+    updateScoreStatus('✗ LOW BILL — DQ', 'red');
+    await addBotMessage("No problem at all! Keep those FAQs handy, and come back anytime your situation changes. We'd love to help you go solar when the time is right. ☀️");
+    clearQuickReplies();
+    return;
+  }
+  if (stepId === 'finance_info') {
+    await addBotMessage(
+      "Great question! Here's a quick rundown of the options:" +
+      "<br><br><strong>💵 Cash purchase</strong> — You own the system outright. Highest long-term savings (no interest), and you get the full 30% federal tax credit." +
+      "<br><br><strong>🏦 Solar loan</strong> — Finance the system over 10–25 years. You still own it and get the tax credit, with low monthly payments that are often less than your current electric bill." +
+      "<br><br><strong>📋 Lease</strong> — A solar company owns the panels on your roof. You pay a fixed monthly fee, usually lower than your current bill. No upfront cost, but you don't get the tax credit." +
+      "<br><br><strong>⚡ PPA (Power Purchase Agreement)</strong> — Similar to a lease, but you pay per kWh of energy produced rather than a flat fee. Great if your usage varies." +
+      "<br><br>Now that you know the options — which sounds like the best fit?"
+    );
+    const finInfoReplies = [
+      { label: "Buy with cash", action: () => { lead.finance = 'cash'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Cash buyer — highest intent'); addScore(WEIGHTS.finance.cash); updateWeight('finance', WEIGHTS.finance.cash, 10); }, next: 'qualified' },
+      { label: "Solar loan", action: () => { lead.finance = 'loan'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Solar loan'); addScore(WEIGHTS.finance.loan); updateWeight('finance', WEIGHTS.finance.loan, 10); }, next: 'qualified' },
+      { label: "Lease", action: () => { lead.finance = 'lease'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Lease'); addScore(WEIGHTS.finance.lease); updateWeight('finance', WEIGHTS.finance.lease, 10); }, next: 'qualified' },
+      { label: "PPA", action: () => { lead.finance = 'ppa'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'PPA'); addScore(WEIGHTS.finance.ppa); updateWeight('finance', WEIGHTS.finance.ppa, 10); }, next: 'qualified' },
+      { label: "Still not sure", action: () => { lead.finance = 'unsure'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Undecided — educated'); addScore(WEIGHTS.finance.unsure); updateWeight('finance', WEIGHTS.finance.unsure, 10); }, next: 'qualified' },
+    ];
+    showQuickReplies(finInfoReplies);
+    activeReplies = finInfoReplies;
+    showTextInput('Or type your answer…');
+    return;
+  }
+  if (stepId === 'dq_roof_pause') {
+    updateScoreStatus('⏸ PAUSED', 'blue');
+    await addBotMessage(dqMessages.dq_roof_pause);
+    scrollToBottom();
+    return;
+  }
+  currentStep = stepId;
+  const step = steps[stepId];
+  const botText = typeof step.bot === 'function' ? step.bot(lead) : step.bot;
+  await addBotMessage(botText);
+  if (step.replies) {
+    showQuickReplies(step.replies);
+    showTextInput(step.placeholder || 'Or type your answer…');
+    activeReplies = step.replies;
+  } else if (step.input) {
+    showTextInput(step.placeholder);
+    activeReplies = null;
+  } else {
+    activeReplies = null;
+  }
+}
+let activeReplies = null;
+async function handleReply(reply) {
+  addUserMessage(reply.label);
+  clearQuickReplies();
+  hideTextInput();
+  activeReplies = null;
+  if (reply.action) reply.action();
+  const nextStep = typeof reply.next === 'function' ? reply.next() : reply.next;
+  await goToStep(nextStep);
+}
+const steps = [
+  {
+    bot: "Hey there! 👋 Thanks for clicking through — I'm Ray-Bot, your solar assistant. Let me ask a few quick questions to see if solar is a fit. First up: do you own your home?",
+    replies: [
+      { label: "Yes — sole owner", action: () => {
+        lead.homeowner = true; lead.ownershipType = 'sole'; hardPass.homeowner = true;
+        answeredFields.add('homeowner');
+        updateCriteria('homeowner', true, 'Sole owner ✓'); updateCriteria('ownership', 'bonus', 'Sole owner');
+        addScore(WEIGHTS.homeowner.sole + WEIGHTS.ownership.sole);
+        updateWeight('homeowner', WEIGHTS.homeowner.sole, 30); updateWeight('ownership', WEIGHTS.ownership.sole, 5);
+      }, next: getNextUnansweredField },
+      { label: "Yes — joint owner", action: () => {
+        lead.homeowner = true; lead.ownershipType = 'joint'; hardPass.homeowner = true;
+        answeredFields.add('homeowner');
+        updateCriteria('homeowner', true, 'Joint owner ✓'); updateCriteria('ownership', 'bonus', 'Joint owner');
+        addScore(WEIGHTS.homeowner.joint + WEIGHTS.ownership.joint);
+        updateWeight('homeowner', WEIGHTS.homeowner.joint, 30); updateWeight('ownership', WEIGHTS.ownership.joint, 5);
+      }, next: getNextUnansweredField },
+      { label: "No, I rent", action: () => {
+        lead.homeowner = false; hardPass.homeowner = false;
+        answeredFields.add('homeowner');
+        updateCriteria('homeowner', false, 'Renter — does not qualify'); updateCriteria('ownership', false, 'N/A');
+        addScore(WEIGHTS.homeowner.rent);
+        updateWeight('homeowner', 0, 30); updateWeight('ownership', 0, 5);
+      }, next: 'dq_renter' },
+      { label: "No, but plan to buy", action: () => {
+        lead.homeowner = false; hardPass.homeowner = false;
+        answeredFields.add('homeowner');
+        updateCriteria('homeowner', false, 'Future buyer — not yet eligible'); updateCriteria('ownership', false, 'N/A');
+        addScore(WEIGHTS.homeowner.plan_to_buy);
+        updateWeight('homeowner', WEIGHTS.homeowner.plan_to_buy, 30); updateWeight('ownership', 0, 5);
+      }, next: 'dq_renter' },
+      { label: "I'm collecting info for a homeowner", action: () => {
+        lead.homeowner = true; lead.ownershipType = 'agent'; hardPass.homeowner = true;
+        answeredFields.add('homeowner');
+        updateCriteria('homeowner', true, 'Agent for homeowner ✓'); updateCriteria('ownership', 'bonus', 'Agent / representative');
+        addScore(WEIGHTS.homeowner.agent + WEIGHTS.ownership.agent);
+        updateWeight('homeowner', WEIGHTS.homeowner.agent, 30); updateWeight('ownership', WEIGHTS.ownership.agent, 5);
+      }, next: getNextUnansweredField },
+    ]
+  },
+  {
+    bot: "Great to hear! What's your zip code? (So we can check solar availability and local incentives.)",
+    input: true,
+    placeholder: "e.g. 78701",
+    onSubmit: (val) => {
+      lead.zipCode = val.trim();
+      answeredFields.add('zipCode');
+      if (!isServiceableZip(lead.zipCode)) {
+        return 'dq_zip';
+      }
+      updateCriteria('zipCode', 'pass', lead.zipCode);
+      return getNextUnansweredField();
+    }
+  },
+  {
+    bot: () => `Got it — zip code ${lead.zipCode}. Now, roughly how much is your monthly electric bill?`,
+    replies: [
+      { label: "Under $100", action: () => {
+        lead.bill = false; lead.billAmount = '<$100'; hardPass.bill = false;
+        answeredFields.add('bill');
+        updateCriteria('bill', false, 'Under $100 — low savings potential');
+        addScore(WEIGHTS.bill.under100); updateWeight('bill', WEIGHTS.bill.under100, 25);
+      }, next: 'dq_lowbill' },
+      { label: "$100 – $150", action: () => {
+        lead.bill = false; lead.billAmount = '$100-$150'; hardPass.bill = false;
+        answeredFields.add('bill');
+        updateCriteria('bill', 'warn', '$100-$150 — moderate');
+        addScore(WEIGHTS.bill.over100); updateWeight('bill', WEIGHTS.bill.over100, 25);
+      }, next: 'dq_lowbill' },
+      { label: "$150 – $250", action: () => {
+        lead.bill = true; lead.billAmount = '$150-$250'; hardPass.bill = true;
+        answeredFields.add('bill');
+        updateCriteria('bill', true, '$150-$250 — good savings ✓');
+        addScore(WEIGHTS.bill.over150); updateWeight('bill', WEIGHTS.bill.over150, 25);
+      }, next: getNextUnansweredField },
+      { label: "$250+", action: () => {
+        lead.bill = true; lead.billAmount = '$250+'; hardPass.bill = true;
+        answeredFields.add('bill');
+        updateCriteria('bill', true, '$250+ — excellent savings potential ✓');
+        addScore(WEIGHTS.bill.over250); updateWeight('bill', WEIGHTS.bill.over250, 25);
+      }, next: getNextUnansweredField },
+    ]
+  },
+  {
+    bot: "Good deal — solar could save you a lot. How old is your roof, roughly?",
+    replies: [
+      { label: "Under 5 years", action: () => {
+        lead.roof = true; lead.roofAge = '<5 years';
+        answeredFields.add('roof');
+        updateCriteria('roof', 'bonus', 'Under 5 yrs — excellent ✓');
+        addScore(WEIGHTS.roof.under5); updateWeight('roof', WEIGHTS.roof.under5, 15);
+      }, next: getNextUnansweredField },
+      { label: "5 – 10 years", action: () => {
+        lead.roof = true; lead.roofAge = '5-10 years';
+        answeredFields.add('roof');
+        updateCriteria('roof', 'bonus', '5-10 yrs — good ✓');
+        addScore(WEIGHTS.roof.fiveTo10); updateWeight('roof', WEIGHTS.roof.fiveTo10, 15);
+      }, next: getNextUnansweredField },
+      { label: "10 – 20 years", action: () => {
+        lead.roof = false; lead.roofAge = '10-20 years';
+        answeredFields.add('roof');
+        updateCriteria('roof', 'warn', '10-20 yrs — may need work');
+        updateWeight('roof', 0, 15);
+      }, next: 4 },
+      { label: "20+ years / not sure", action: () => {
+        lead.roof = false; lead.roofAge = '20+ years';
+        answeredFields.add('roof');
+        updateCriteria('roof', 'warn', '20+ yrs — likely needs work');
+        updateWeight('roof', 0, 15);
+      }, next: 4 },
+    ]
+  },
+  {
+    bot: "Just a heads up — with a roof that age, some repair or replacement work may be needed before solar panels can be installed. This is pretty common and many homeowners bundle roof work with their solar project. Knowing that, would you still like to explore solar?",
+    replies: [
+      { label: "Yes, let's keep going!", action: () => {
+        lead.roofProceed = true;
+        const pts = lead.roofAge === '10-20 years' ? WEIGHTS.roof.tenTo20_proceed : WEIGHTS.roof.twentyPlus_proceed;
+        updateCriteria('roof', 'bonus', lead.roofAge + ' — proceeding ✓');
+        addScore(pts); updateWeight('roof', pts, 15);
+      }, next: getNextUnansweredField },
+      { label: "No, I'll revisit later", action: () => {
+        lead.roofProceed = false;
+        updateCriteria('roof', 'warn', lead.roofAge + ' — paused');
+        updateWeight('roof', 0, 15);
+      }, next: 'dq_roof_pause' },
+    ]
+  },
+  {
+    bot: "You're looking great so far! When are you hoping to get solar installed?",
+    replies: [
+      { label: "ASAP", action: () => { lead.timeline = 'asap'; answeredFields.add('timeline'); updateCriteria('timeline', 'bonus', getTimelineLabel('asap')); const pts = getTimelineScore('asap'); addScore(pts); updateWeight('timeline', pts, 15); }, next: getNextUnansweredField },
+      { label: "By this summer", action: () => { lead.timeline = 'by_summer'; answeredFields.add('timeline'); updateCriteria('timeline', 'bonus', getTimelineLabel('by_summer')); const pts = getTimelineScore('by_summer'); addScore(pts); updateWeight('timeline', pts, 15); }, next: getNextUnansweredField },
+      { label: "By end of year", action: () => { lead.timeline = 'by_year_end'; answeredFields.add('timeline'); updateCriteria('timeline', 'bonus', getTimelineLabel('by_year_end')); const pts = getTimelineScore('by_year_end'); addScore(pts); updateWeight('timeline', pts, 15); }, next: getNextUnansweredField },
+      { label: "Flexible / just exploring", action: () => { lead.timeline = 'flexible'; answeredFields.add('timeline'); updateCriteria('timeline', 'bonus', getTimelineLabel('flexible')); const pts = getTimelineScore('flexible'); addScore(pts); updateWeight('timeline', pts, 15); }, next: getNextUnansweredField },
+    ]
+  },
+  {
+    bot: "Almost done! Have you thought about how you'd like to pay for solar?",
+    replies: [
+      { label: "Buy with cash", action: () => { lead.finance = 'cash'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Cash buyer — highest intent'); addScore(WEIGHTS.finance.cash); updateWeight('finance', WEIGHTS.finance.cash, 10); }, next: 'qualified' },
+      { label: "Solar loan", action: () => { lead.finance = 'loan'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Solar loan'); addScore(WEIGHTS.finance.loan); updateWeight('finance', WEIGHTS.finance.loan, 10); }, next: 'qualified' },
+      { label: "Lease", action: () => { lead.finance = 'lease'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Lease'); addScore(WEIGHTS.finance.lease); updateWeight('finance', WEIGHTS.finance.lease, 10); }, next: 'qualified' },
+      { label: "PPA (Power Purchase Agreement)", action: () => { lead.finance = 'ppa'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'PPA'); addScore(WEIGHTS.finance.ppa); updateWeight('finance', WEIGHTS.finance.ppa, 10); }, next: 'qualified' },
+      { label: "Not sure yet", action: () => { lead.finance = 'unsure'; answeredFields.add('finance'); updateCriteria('finance', 'bonus', 'Undecided'); addScore(WEIGHTS.finance.unsure); updateWeight('finance', WEIGHTS.finance.unsure, 10); }, next: 'qualified' },
+      { label: "I need more info on these", action: () => {}, next: 'finance_info' },
+    ]
+  },
+];
+async function handleTextSubmit() {
+  const val = textInput.value.trim();
+  if (!val) return;
+  if (activeReplies && activeReplies.length > 0) {
+    const parsed = parseFreeformInput(val);
+    const answeredSomething = Object.keys(parsed).length > 0;
+    if (answeredSomething) {
+      addUserMessage(val);
+      clearQuickReplies();
+      hideTextInput();
+      activeReplies = null;
+      let nextStep = null;
+      // Build a list of what we understood for confirmation
+      const understood = [];
+      if (parsed.homeowner) {
+        const type = parsed.homeowner.type;
+        lead.homeowner = type !== 'rent' && type !== 'plan_to_buy';
+        lead.ownershipType = type;
+        hardPass.homeowner = lead.homeowner;
+        answeredFields.add('homeowner');
+        const ownershipPts = { sole: 5, joint: 3, agent: 2, rent: 0, plan_to_buy: 0 };
+        const homeownerPts = { sole: 30, joint: 25, agent: 15, rent: 0, plan_to_buy: 15 };
+        const status = type === 'rent' || type === 'plan_to_buy' ? false : 'bonus';
+        updateCriteria('homeowner', type !== 'rent' && type !== 'plan_to_buy', parsed.homeowner.text);
+        updateCriteria('ownership', status, parsed.homeowner.text);
+        const hPts = homeownerPts[type] || 0;
+        const oPts = ownershipPts[type] || 0;
+        addScore(hPts + oPts);
+        updateWeight('homeowner', hPts, 30);
+        updateWeight('ownership', oPts, 5);
+        understood.push(`<strong>Homeownership:</strong> ${parsed.homeowner.text}`);
+        if (type === 'rent' || type === 'plan_to_buy') {
+          nextStep = 'dq_renter';
+        }
+      }
+      if (parsed.zipCode && !nextStep) {
+        lead.zipCode = parsed.zipCode;
+        answeredFields.add('zipCode');
+        if (!isServiceableZip(lead.zipCode)) {
+          understood.push(`<strong>Zip code:</strong> ${lead.zipCode}`);
+          nextStep = 'dq_zip';
+        } else {
+          updateCriteria('zipCode', 'pass', lead.zipCode);
+          understood.push(`<strong>Zip code:</strong> ${lead.zipCode}`);
+        }
+      }
+      if (parsed.bill && !nextStep) {
+        lead.billAmount = `$${parsed.bill.amount}`;
+        lead.bill = parsed.bill.type === 'over250' || parsed.bill.type === 'over150';
+        hardPass.bill = lead.bill;
+        answeredFields.add('bill');
+        const billPts = { over250: 25, over150: 20, over100: 8, under100: 3 };
+        const status = lead.bill ? true : 'warn';
+        updateCriteria('bill', status, `$${parsed.bill.amount}/mo`);
+        const pts = billPts[parsed.bill.type] || 0;
+        addScore(pts);
+        updateWeight('bill', pts, 25);
+        understood.push(`<strong>Electric bill:</strong> $${parsed.bill.amount}/mo`);
+        if (!lead.bill) {
+          nextStep = 'dq_lowbill';
+        }
+      }
+      if (parsed.roof && !nextStep) {
+        lead.roof = parsed.roof.type === 'under5' || parsed.roof.type === 'fiveTo10';
+        lead.roofAge = parsed.roof.label;
+        answeredFields.add('roof');
+        const roofPts = { under5: 15, fiveTo10: 15, tenTo20: 0, twentyPlus: 0 };
+        const status = lead.roof ? 'bonus' : 'warn';
+        updateCriteria('roof', status, parsed.roof.label);
+        const pts = roofPts[parsed.roof.type] || 0;
+        addScore(pts);
+        updateWeight('roof', pts, 15);
+        understood.push(`<strong>Roof age:</strong> ${parsed.roof.label}`);
+        if (!lead.roof) {
+          nextStep = 4;
+        }
+      }
+      if (parsed.timeline && !nextStep) {
+        lead.timeline = parsed.timeline;
+        answeredFields.add('timeline');
+        updateCriteria('timeline', 'bonus', getTimelineLabel(parsed.timeline));
+        const pts = getTimelineScore(parsed.timeline);
+        addScore(pts);
+        updateWeight('timeline', pts, 15);
+        understood.push(`<strong>Timeline:</strong> ${getTimelineLabel(parsed.timeline)}`);
+      }
+      if (parsed.finance && !nextStep) {
+        lead.finance = parsed.finance;
+        answeredFields.add('finance');
+        updateCriteria('finance', 'bonus', parsed.finance);
+        const pts = { cash: 10, loan: 8, lease: 6, ppa: 6, unsure: 3 };
+        addScore(pts[parsed.finance] || 3);
+        updateWeight('finance', pts[parsed.finance] || 3, 10);
+        const financeLabels = { cash: 'Cash purchase', loan: 'Solar loan', lease: 'Lease', ppa: 'PPA', unsure: 'Not sure yet' };
+        understood.push(`<strong>Financing:</strong> ${financeLabels[parsed.finance] || parsed.finance}`);
+      }
+      if (!nextStep) {
+        nextStep = getNextUnansweredField();
+      }
+      // Show confirmation of what we understood before moving on
+      if (understood.length > 0) {
+        const confirmMsg = understood.length === 1
+          ? `Got it — ${understood[0]}. Let's keep going!`
+          : `Got it, here's what I picked up:<br><br>${understood.map(u => '✓ ' + u).join('<br>')}<br><br>Great — let's keep moving!`;
+        await addBotMessage(confirmMsg);
+      }
+      goToStep(nextStep);
+      return;
+    }
+    const matched = matchFreeformToReply(val, activeReplies);
+    if (matched) {
+      handleReply(matched);
+    } else {
+      addUserMessage(val);
+      addBotMessage("I appreciate the detail! To keep things moving, could you pick one of the options above that best fits? 👆");
+    }
+    return;
+  }
+  addUserMessage(val);
+  hideTextInput();
+  const step = steps[currentStep];
+  if (step && step.onSubmit) {
+    const nextStep = step.onSubmit(val);
+    goToStep(nextStep);
+  }
+}
+function handleEnterKey(e) { if (e.key === 'Enter') handleTextSubmit(); }
+textInput.addEventListener('keydown', handleEnterKey);
+function matchFreeformToReply(text, replies) {
+  if (!replies || !replies.length) return null;
+  const lower = text.toLowerCase().trim();
+  for (const r of replies) {
+    const label = r.label.toLowerCase();
+    if (label.includes(lower) || lower.includes(label)) return r;
+  }
+  const keywords = {
+    'sole': 0, 'only owner': 0, 'just me': 0, 'i own': 0,
+    'joint': 1, 'spouse': 1, 'partner': 1, 'married': 1, 'we own': 1,
+    'rent': 2, 'renter': 2, 'renting': 2, 'apartment': 2, 'tenant': 2,
+    'plan to buy': 3, 'going to buy': 3, 'looking to buy': 3, 'will buy': 3,
+    'collecting': 4, 'for someone': 4, 'behalf': 4, 'agent': 4, 'friend': 4,
+    'under 100': 0, 'less than 100': 0, '$50': 0, '$60': 0, '$70': 0, '$80': 0, '$90': 0,
+    '100': 1, '110': 1, '120': 1, '130': 1, '140': 1, '$100': 1, '$120': 1, '$140': 1,
+    '150': 2, '160': 2, '170': 2, '180': 2, '190': 2, '200': 2, '$150': 2, '$175': 2, '$200': 2,
+    '250': 3, '300': 3, '350': 3, '400': 3, '$250': 3, '$300': 3, '$350': 3, '$400': 3, '$500': 3,
+    'new': 0, 'brand new': 0, '1 year': 0, '2 year': 0, '3 year': 0, '4 year': 0, 'under 5': 0,
+    '5 year': 1, '6 year': 1, '7 year': 1, '8 year': 1, '9 year': 1, '5-10': 1, '5 to 10': 1,
+    '10 year': 2, '11': 2, '12': 2, '15': 2, '10-20': 2, '10 to 20': 2,
+    '20 year': 3, '25': 3, '30': 3, 'old': 3, 'not sure': 3, 'don\'t know': 3, 'no idea': 3,
+    'asap': 0, 'now': 0, 'right away': 0, 'immediately': 0, 'soon': 0, 'ready': 0,
+    'summer': 1, 'spring': 1, 'before summer': 1,
+    'end of year': 2, 'year end': 2, 'fall': 2, 'winter': 2, 'december': 2,
+    'flexible': 3, 'exploring': 3, 'no rush': 3, 'just looking': 3, 'browsing': 3,
+    'cash': 0, 'outright': 0, 'pay full': 0, 'upfront': 0,
+    'loan': 1, 'finance': 1, 'financing': 1, 'monthly': 1, 'payments': 1,
+    'lease': 2, 'leasing': 2,
+    'ppa': 3, 'power purchase': 3,
+    'not sure': 4, 'unsure': 4, 'don\'t know': 4, 'no idea': 4, 'idk': 4,
+    'more info': 5, 'tell me more': 5, 'explain': 5, 'what are': 5,
+    'yes': 0, 'yeah': 0, 'sure': 0, 'ok': 0, 'let\'s go': 0, 'continue': 0, 'proceed': 0,
+    'no': 1, 'nah': 1, 'later': 1, 'not now': 1, 'pass': 1,
+  };
+  for (const [kw, idx] of Object.entries(keywords)) {
+    if (lower.includes(kw) && idx < replies.length) {
+      return replies[idx];
+    }
+  }
+  return null;
+}
+let selectedDate = null;
+let selectedTime = null;
+function generateTimeSlots() {
+  const dateTabs = document.getElementById('dateTabs');
+  const today = new Date();
+  const days = [];
+  let d = new Date(today);
+  d.setDate(d.getDate() + 1);
+  while (days.length < 5) {
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) {
+      days.push(new Date(d));
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  dateTabs.innerHTML = '';
+  days.forEach((date, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'date-tab' + (i === 0 ? ' selected' : '');
+    const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    tab.innerHTML = `<div class="day-name">${dayNames[date.getDay()]}</div><div class="day-date">${monthNames[date.getMonth()]} ${date.getDate()}</div>`;
+    tab.onclick = () => selectDate(tab, date);
+    dateTabs.appendChild(tab);
+  });
+  selectedDate = days[0];
+  renderTimeSlots(days[0]);
+}
+function selectDate(tabEl, date) {
+  document.querySelectorAll('.date-tab').forEach(t => t.classList.remove('selected'));
+  tabEl.classList.add('selected');
+  selectedDate = date;
+  selectedTime = null;
+  updateConfirmBtn();
+  renderTimeSlots(date);
+}
+function renderTimeSlots(date) {
+  const container = document.getElementById('timeSlots');
+  const slots = [
+    '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM',
+    '11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM',
+    '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM',
+    '4:00 PM', '4:30 PM'
+  ];
+  const seed = date.getDate() * 7 + date.getMonth();
+  const taken = new Set();
+  for (let i = 0; i < 4; i++) {
+    taken.add(slots[(seed + i * 3) % slots.length]);
+  }
+  container.innerHTML = '';
+  slots.forEach(time => {
+    const el = document.createElement('div');
+    const isUnavail = taken.has(time);
+    el.className = 'time-slot' + (isUnavail ? ' unavailable' : '');
+    el.textContent = time;
+    if (!isUnavail) {
+      el.onclick = () => selectTime(el, time);
+    }
+    container.appendChild(el);
+  });
+}
+function selectTime(el, time) {
+  document.querySelectorAll('.time-slot').forEach(t => t.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedTime = time;
+  updateConfirmBtn();
+}
+function updateConfirmBtn() {
+  const btn = document.getElementById('slotConfirmBtn');
+  if (selectedDate && selectedTime) {
+    btn.disabled = false;
+    btn.classList.add('visible');
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    btn.textContent = `Confirm ${monthNames[selectedDate.getMonth()]} ${selectedDate.getDate()} at ${selectedTime}`;
+  } else {
+    btn.disabled = true;
+    btn.classList.remove('visible');
+  }
+}
+function confirmTimeSlot() {
+  if (!selectedDate || !selectedTime) return;
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const niceDate = `${dayNames[selectedDate.getDay()]}, ${monthNames[selectedDate.getMonth()]} ${selectedDate.getDate()}`;
+  const label = `${niceDate} at ${selectedTime}`;
+  addUserMessage(`I'll take ${label}`);
+  document.getElementById('bookingPanel').classList.remove('visible');
+  document.getElementById('selectedTimeBadge').textContent = `📅 ${label}`;
+  document.getElementById('contactForm').classList.add('visible');
+  addBotMessage("Great pick! Just need your contact details so our specialist knows who to call. 👇");
+  scrollToBottom();
+}
+function submitContactForm() {
+  const first = document.getElementById('cfFirstName').value.trim();
+  const last = document.getElementById('cfLastName').value.trim();
+  const phone = document.getElementById('cfPhone').value.trim();
+  const email = document.getElementById('cfEmail').value.trim();
+  if (!first || !phone) {
+    alert('Please enter at least your first name and phone number.');
+    return;
+  }
+  lead.firstName = first;
+  lead.lastName = last;
+  lead.phone = phone;
+  lead.email = email;
+  addUserMessage(`${first} ${last} — ${phone}${email ? ', ' + email : ''}`);
+  document.getElementById('contactForm').classList.remove('visible');
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const niceDate = `${dayNames[selectedDate.getDay()]}, ${monthNames[selectedDate.getMonth()]} ${selectedDate.getDate()}`;
+  const emailMsg = email
+    ? ` We've also sent a confirmation to <strong>${email}</strong>.`
+    : '';
+  addBotMessage(`You're all set, ${first}! 🎉 A solar specialist will call you on <strong>${niceDate} at ${selectedTime}</strong>.${emailMsg} Keep an eye on your phone — this could be the start of some serious savings!`);
+  if (email) {
+    window._raybotBooking = {
+      firstName: first,
+      lastName: last,
+      phone: phone,
+      email: email,
+      date: niceDate,
+      time: selectedTime,
+      zipCode: lead.zipCode,
+      score: score,
+      source: lead.source,
+      billAmount: lead.billAmount,
+      smallSystem: lead.smallSystem || false,
+    };
+    window.dispatchEvent(new CustomEvent('raybot:booking', { detail: window._raybotBooking }));
+
+    // Send confirmation email via EmailJS
+    if (EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        to_email: email,
+        first_name: first,
+        last_name: last,
+        date: niceDate,
+        time: selectedTime,
+        phone: phone,
+        zip_code: lead.zipCode || 'N/A',
+      }).then(
+        () => console.log('Confirmation email sent to', email),
+        (err) => console.warn('EmailJS send failed:', err)
+      );
+    } else {
+      console.log('[EmailJS not configured] Would send confirmation to:', email);
+    }
+  }
+  showConfirmation();
+}
+function showConfirmation() {
+  document.getElementById('confirmOverlay').classList.add('visible');
+}
+function restartConversation() {
+  Object.keys(lead).forEach(k => lead[k] = null);
+  lead.billAmount = '';
+  lead.roofAge = '';
+  lead.zipCode = '';
+  score = 0;
+  sourceScoreApplied = 0;
+  hardPass.homeowner = false;
+  hardPass.bill = false;
+  currentStep = 0;
+  answeredFields.clear();
+  document.getElementById('scoreNumber').textContent = '0';
+  document.getElementById('scoreNumber').style.color = '#D1D5DB';
+  document.getElementById('scoreStatus').textContent = 'Gathering info…';
+  document.getElementById('scoreStatus').style.background = '#E5E7EB';
+  document.getElementById('scoreStatus').style.color = '#6B7280';
+  const maxPts = { homeowner: 30, bill: 25, roof: 15, timeline: 15, finance: 10, ownership: 5, source: 15, zip: 0 };
+  ['homeowner','bill','roof','timeline','finance','ownership','source','zip'].forEach(key => {
+    const icon = document.getElementById(`icon-${key}`);
+    const sub = document.getElementById(`sub-${key}`);
+    if (icon) icon.classList.remove('pass','fail','bonus','warn');
+    if (sub) sub.textContent = key === 'source' ? 'Detecting…' : 'Pending';
+    const w = document.getElementById(`weight-${key}`);
+    if (w) w.innerHTML = `<span class="earned pending">?</span><span class="possible">/ ${maxPts[key]}</span>`;
+  });
+  const fill = document.getElementById('thermoFill');
+  const bulb = document.getElementById('thermoBulb');
+  const thermoLbl = document.getElementById('thermoLabel');
+  fill.style.height = '0%';
+  fill.classList.remove('cold','warm','hot','fire','qualified');
+  bulb.classList.remove('cold','warm','hot','fire','qualified');
+  thermoLbl.classList.remove('cold','warm','hot','fire','qualified');
+  thermoLbl.textContent = 'cold';
+  const sim = document.getElementById('sourceSimulator');
+  if (sim) sim.value = '';
+  // Clear DQ state
+  document.getElementById('dqBadge').classList.remove('visible');
+  document.getElementById('dqReasonText').textContent = '';
+  document.querySelector('.sidebar').classList.remove('dq-state');
+  document.querySelectorAll('.criteria-item.dq-reason').forEach(el => el.classList.remove('dq-reason'));
+
+  chatMessages.innerHTML = '';
+  clearQuickReplies();
+  hideTextInput();
+  document.getElementById('bookingPanel').classList.remove('visible');
+  document.getElementById('contactForm').classList.remove('visible');
+  document.getElementById('dqRenterPanel').classList.remove('visible');
+  document.getElementById('dqLowBillPanel').classList.remove('visible');
+  document.getElementById('confirmOverlay').classList.remove('visible');
+  textInput.removeEventListener('keydown', handleEnterKey);
+  textInput.addEventListener('keydown', handleEnterKey);
+  detectLeadSource();
+  goToStep(0);
+}
+detectLeadSource();
+goToStep(0);
+</script>
+</body>
+</html>
